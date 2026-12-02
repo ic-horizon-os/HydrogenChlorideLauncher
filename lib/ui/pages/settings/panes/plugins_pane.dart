@@ -18,28 +18,32 @@ import '../settings_widgets.dart';
 class PluginsPane extends StatelessWidget {
   const PluginsPane({super.key});
 
+  /// 标题区固定渲染在设置页的滚动区外，面板本体不再自带标题。
+  static Widget header(BuildContext context, AppState app) {
+    final List<PluginManifest> plugins = app.plugins.plugins;
+    final int enabledCount = plugins
+        .where((PluginManifest plugin) => plugin.enabled)
+        .length;
+    return SettingsPaneHeader(
+      title: '插件管理',
+      description: '安装、启用和卸载插件。页面由启动器渲染，不执行第三方代码。',
+      trailing: MetaPill(
+        label: '$enabledCount / ${plugins.length} 已启用',
+        icon: Icons.extension_outlined,
+        dense: true,
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final AppState app = AppScope.of(context);
     final FluentPalette palette = FluentColors.of(context).palette;
     final List<PluginManifest> plugins = app.plugins.plugins;
-    final int enabledCount = plugins
-        .where((PluginManifest plugin) => plugin.enabled)
-        .length;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        SettingsPaneHeader(
-          title: '插件管理',
-          description: '安装、启用和卸载插件。页面由启动器渲染，不执行第三方代码。',
-          trailing: MetaPill(
-            label: '$enabledCount / ${plugins.length} 已启用',
-            icon: Icons.extension_outlined,
-            dense: true,
-          ),
-        ),
-        const SizedBox(height: 16),
         Row(
           children: <Widget>[
             FluentButton(

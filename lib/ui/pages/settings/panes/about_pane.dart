@@ -2,7 +2,6 @@ import 'dart:io';
 
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:flutter/material.dart' show Icons;
-import 'package:package_info_plus/package_info_plus.dart';
 
 import '../../../../core/constants.dart';
 import '../../../../core/services/platform_actions.dart';
@@ -17,6 +16,14 @@ import '../settings_widgets.dart';
 class AboutPane extends StatelessWidget {
   const AboutPane({super.key});
 
+  /// 标题区固定渲染在设置页的滚动区外，面板本体不再自带标题。
+  static Widget header(BuildContext context, AppState app) {
+    return const SettingsPaneHeader(
+      title: '关于',
+      description: '开源许可、GitHub 地址与免责声明。',
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final AppState app = AppScope.of(context);
@@ -25,16 +32,6 @@ class AboutPane extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        SettingsPaneHeader(
-          title: '关于',
-          description: '开源许可、GitHub 地址与免责声明。',
-          trailing: MetaPill(
-            label: '${AppInfo.channel} ${AppInfo.version}',
-            icon: Icons.science_outlined,
-            dense: true,
-          ),
-        ),
-        const SizedBox(height: 18),
         Container(
           padding: const EdgeInsets.all(22),
           decoration: BoxDecoration(
@@ -76,53 +73,37 @@ class AboutPane extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
-                    Text(
-                      AppInfo.name,
-                      style: FluentTheme.of(context).typography.titleLarge,
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.baseline,
+                      textBaseline: TextBaseline.alphabetic,
+                      children: <Widget>[
+                        Flexible(
+                          child: Text(
+                            AppInfo.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: FluentTheme.of(context)
+                                .typography
+                                .titleLarge,
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Text(
+                          AppInfo.version,
+                          style: TextStyle(
+                            color: palette.textSecondary,
+                            fontSize: 12,
+                          ),
+                        ),
+                      ],
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      '跨平台、可扩展的 Java 程序启动器 · Flutter + Dart',
+                      '基于Flutter与Dart的跨平台、可扩展的Java程序启动器',
                       style: TextStyle(
                         color: palette.textSecondary,
                         fontSize: 12,
                       ),
-                    ),
-                    const SizedBox(height: 10),
-                    FutureBuilder<PackageInfo>(
-                      future: PackageInfo.fromPlatform(),
-                      builder:
-                          (
-                            BuildContext context,
-                            AsyncSnapshot<PackageInfo> snapshot,
-                          ) {
-                            final String version = snapshot.hasData
-                                ? '${snapshot.data!.version}+${snapshot.data!.buildNumber}'
-                                : AppInfo.version;
-                            return Wrap(
-                              spacing: 8,
-                              runSpacing: 8,
-                              children: <Widget>[
-                                MetaPill(
-                                  label: '版本 $version',
-                                  icon: Icons.tag,
-                                  dense: true,
-                                ),
-                                const MetaPill(
-                                  label: 'GPL-3.0',
-                                  icon: Icons.description_outlined,
-                                  dense: true,
-                                ),
-                                MetaPill(
-                                  label: Platform.isWindows
-                                      ? 'Windows'
-                                      : 'Linux',
-                                  icon: Icons.desktop_windows_outlined,
-                                  dense: true,
-                                ),
-                              ],
-                            );
-                          },
                     ),
                   ],
                 ),
@@ -170,37 +151,8 @@ class AboutPane extends StatelessWidget {
             ),
           ],
         ),
-        const SizedBox(height: 16),
         const SizedBox(height: 14),
         const _UpdateCard(),
-        const SizedBox(height: 14),
-        SettingsCard(
-          title: '技术栈与依赖',
-          children: <Widget>[
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: const <Widget>[
-                MetaPill(label: 'Flutter 3.47', icon: Icons.flutter_dash),
-                MetaPill(label: 'Dart 3.13', icon: Icons.code),
-                MetaPill(label: 'window_manager', icon: Icons.window_outlined),
-                MetaPill(label: 'file_selector', icon: Icons.folder_outlined),
-                MetaPill(label: 'http', icon: Icons.http),
-                MetaPill(label: 'url_launcher', icon: Icons.open_in_new),
-              ],
-            ),
-            const SizedBox(height: 14),
-            Text(
-              '完整依赖许可证可在“开源许可”中查看。Flutter 的 LicenseRegistry '
-              '会自动汇总应用与包依赖的许可证。',
-              style: TextStyle(
-                color: palette.textTertiary,
-                fontSize: 10.5,
-                height: 1.55,
-              ),
-            ),
-          ],
-        ),
         const SizedBox(height: 14),
         SettingsCard(
           title: '存储位置',

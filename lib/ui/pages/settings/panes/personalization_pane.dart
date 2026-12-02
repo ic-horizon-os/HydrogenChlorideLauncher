@@ -28,6 +28,23 @@ const List<int> _accentPalette = <int>[
 class PersonalizationPane extends StatefulWidget {
   const PersonalizationPane({super.key});
 
+  /// 标题区固定渲染在设置页的滚动区外，面板本体不再自带标题。
+  static Widget header(BuildContext context, AppState app) {
+    return SettingsPaneHeader(
+      title: '个性化',
+      description: '主题、背景、明暗色和强调色。',
+      trailing: MetaPill(
+        label: switch (app.settings.themeMode) {
+          AppThemeMode.system => '跟随系统',
+          AppThemeMode.light => '亮色',
+          AppThemeMode.dark => '暗色',
+        },
+        icon: Icons.palette_outlined,
+        dense: true,
+      ),
+    );
+  }
+
   @override
   State<PersonalizationPane> createState() => _PersonalizationPaneState();
 }
@@ -93,20 +110,6 @@ class _PersonalizationPaneState extends State<PersonalizationPane> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        SettingsPaneHeader(
-          title: '个性化',
-          description: '主题、背景、明暗色和强调色。',
-          trailing: MetaPill(
-            label: switch (app.settings.themeMode) {
-              AppThemeMode.system => '跟随系统',
-              AppThemeMode.light => '亮色',
-              AppThemeMode.dark => '暗色',
-            },
-            icon: Icons.palette_outlined,
-            dense: true,
-          ),
-        ),
-        const SizedBox(height: 18),
         SettingsCard(
           title: '主题',
           description: '亮色使用纯白背景，暗色使用纯黑背景；控件与层级由 Fluent 设计令牌控制。',

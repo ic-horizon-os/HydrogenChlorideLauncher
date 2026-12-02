@@ -13,6 +13,19 @@ import '../settings_widgets.dart';
 class JavaPane extends StatefulWidget {
   const JavaPane({super.key});
 
+  /// 标题区固定渲染在设置页的滚动区外，面板本体不再自带标题。
+  static Widget header(BuildContext context, AppState app) {
+    return SettingsPaneHeader(
+      title: 'Java 设置',
+      description: '扫描本机 Java，设置默认运行时、内存和 JVM 参数。',
+      trailing: MetaPill(
+        label: app.javaBackend,
+        icon: Icons.memory,
+        dense: true,
+      ),
+    );
+  }
+
   @override
   State<JavaPane> createState() => _JavaPaneState();
 }
@@ -82,16 +95,6 @@ class _JavaPaneState extends State<JavaPane> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        SettingsPaneHeader(
-          title: 'Java 设置',
-          description: '扫描本机 Java，设置默认运行时、内存和 JVM 参数。',
-          trailing: MetaPill(
-            label: app.javaBackend,
-            icon: Icons.memory,
-            dense: true,
-          ),
-        ),
-        const SizedBox(height: 16),
         SettingsCard(
           title: '已发现的 Java 运行时',
           description: '扫描 JAVA_HOME、PATH 和常见安装目录。',

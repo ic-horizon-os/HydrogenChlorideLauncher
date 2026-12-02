@@ -234,26 +234,27 @@ class _BrowsePageState extends State<BrowsePage> {
                       child: SlidingNavList(
                         itemCount: _sections.length,
                         selectedIndex: _sections.indexOf(_section),
-                        itemBuilder: (BuildContext context, int index, Key key) {
-                          final _BrowseSection item = _sections[index];
-                          return IndicatorAnchor(
-                            key: key,
-                            index: index,
-                            child: NavListTile(
-                              selected: item == _section,
-                              showIndicator: false,
-                              onPressed: () => _selectSection(item),
-                              leading: Icon(
-                                _sectionIcon(item),
-                                size: 14,
-                                color: item == _section
-                                    ? FluentTheme.of(context).accentColor
-                                    : palette.textSecondary,
-                              ),
-                              title: _sectionTitle(item),
-                            ),
-                          );
-                        },
+                        itemBuilder:
+                            (BuildContext context, int index, Key key) {
+                              final _BrowseSection item = _sections[index];
+                              return IndicatorAnchor(
+                                key: key,
+                                index: index,
+                                child: NavListTile(
+                                  selected: item == _section,
+                                  showIndicator: false,
+                                  onPressed: () => _selectSection(item),
+                                  leading: Icon(
+                                    _sectionIcon(item),
+                                    size: 14,
+                                    color: item == _section
+                                        ? FluentTheme.of(context).accentColor
+                                        : palette.textSecondary,
+                                  ),
+                                  title: _sectionTitle(item),
+                                ),
+                              );
+                            },
                       ),
                     ),
                   ),
@@ -418,32 +419,29 @@ class _BrowsePageState extends State<BrowsePage> {
                   ),
                 )
               : LayoutBuilder(
-                  builder:
-                      (BuildContext context, BoxConstraints constraints) {
-                        final int columns = constraints.maxWidth >= 1180
-                            ? 4
-                            : constraints.maxWidth >= 900
-                            ? 3
-                            : 2;
-                        return GridView.builder(
-                          padding: const EdgeInsets.only(bottom: 12),
-                          gridDelegate:
-                              SliverGridDelegateWithFixedCrossAxisCount(
-                                crossAxisCount: columns,
-                                mainAxisExtent: 292,
-                                crossAxisSpacing: 14,
-                                mainAxisSpacing: 14,
-                              ),
-                          itemCount: items.length,
-                          itemBuilder: (BuildContext context, int index) {
-                            return _ProjectCard(
-                              item: items[index],
-                              onTap: () =>
-                                  _showProject(context, items[index]),
-                            );
-                          },
+                  builder: (BuildContext context, BoxConstraints constraints) {
+                    final int columns = constraints.maxWidth >= 1180
+                        ? 4
+                        : constraints.maxWidth >= 900
+                        ? 3
+                        : 2;
+                    return GridView.builder(
+                      padding: const EdgeInsets.only(bottom: 12),
+                      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                        crossAxisCount: columns,
+                        mainAxisExtent: 292,
+                        crossAxisSpacing: 14,
+                        mainAxisSpacing: 14,
+                      ),
+                      itemCount: items.length,
+                      itemBuilder: (BuildContext context, int index) {
+                        return _ProjectCard(
+                          item: items[index],
+                          onTap: () => _showProject(context, items[index]),
                         );
                       },
+                    );
+                  },
                 ),
         ),
       ],
@@ -705,58 +703,24 @@ class _ProjectCardState extends State<_ProjectCard> {
                         ),
                         if (item.iconUrl != null)
                           Positioned(
-                            left: 12,
-                            top: 34,
-                            child: _ProjectIcon(url: item.iconUrl!, size: 44),
+                            left: 14,
+                            top: 0,
+                            bottom: 0,
+                            child: Center(
+                              child: _ProjectIcon(url: item.iconUrl!, size: 44),
+                            ),
                           ),
-                        Padding(
-                          padding: const EdgeInsets.all(14),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: <Widget>[
-                              Row(
-                                children: <Widget>[
-                                  MetaPill(
-                                    label: item.category.label,
-                                    dense: true,
-                                    color: Colors.white,
-                                  ),
-                                  const Spacer(),
-                                  if (item.featured)
-                                    MetaPill(
-                                      label: '精选',
-                                      icon: Icons.star_rounded,
-                                      dense: true,
-                                      color: Colors.white,
-                                    ),
-                                ],
-                              ),
-                              const Spacer(),
-                              Text(
-                                item.name,
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 18,
-                                  fontWeight: FontWeight.w700,
-                                  letterSpacing: -0.2,
-                                  height: 1.15,
-                                ),
-                              ),
-                              const SizedBox(height: 3),
-                              Text(
-                                'by ${item.author}',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  color: Colors.white.withValues(alpha: 0.76),
-                                  fontSize: 10.5,
-                                ),
-                              ),
-                            ],
+                        if (item.featured)
+                          Positioned(
+                            right: 14,
+                            top: 14,
+                            child: MetaPill(
+                              label: '精选',
+                              icon: Icons.star_rounded,
+                              dense: true,
+                              color: Colors.white,
+                            ),
                           ),
-                        ),
                       ],
                     ),
                   ),
@@ -767,13 +731,24 @@ class _ProjectCardState extends State<_ProjectCard> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: <Widget>[
                           Text(
-                            item.summary,
-                            maxLines: 2,
+                            item.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: -0.2,
+                              height: 1.2,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            'by ${item.author}',
+                            maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
                               color: palette.textSecondary,
-                              fontSize: 12,
-                              height: 1.45,
+                              fontSize: 11,
                             ),
                           ),
                           const SizedBox(height: 8),
@@ -1157,6 +1132,10 @@ class _ProjectIcon extends StatelessWidget {
       child: Image.network(
         url,
         fit: BoxFit.cover,
+        // 按显示尺寸 × 设备像素比解码，避免把整张原图压进纹理；
+        // 换图/复用时保留旧帧，不闪空白。
+        cacheWidth: (size * MediaQuery.devicePixelRatioOf(context)).round(),
+        gaplessPlayback: true,
         errorBuilder: (BuildContext context, Object error, StackTrace? stack) =>
             Icon(
               Icons.extension_outlined,

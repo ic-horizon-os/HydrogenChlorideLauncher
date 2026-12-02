@@ -45,16 +45,18 @@ class _AcrylicBackgroundState extends State<AcrylicBackground> {
 
   void _resolveImage() {
     final String? imagePath = widget.settings.backgroundImagePath;
+    // 同一路径只查一次盘：didChangeDependencies 在主题等依赖变化时也会
+    // 进来，逐次 existsSync 会把磁盘 IO 放回 UI 线程。文件被外部删除的
+    // 场景由 Image.file 的 errorBuilder 兜底。
+    if (_checkedPath == imagePath) return;
     final bool hasImage =
         imagePath != null &&
         imagePath.isNotEmpty &&
         File(imagePath).existsSync();
-    if (_checkedPath != imagePath || _hasImage != hasImage) {
-      setState(() {
-        _checkedPath = imagePath;
-        _hasImage = hasImage;
-      });
-    }
+    setState(() {
+      _checkedPath = imagePath;
+      _hasImage = hasImage;
+    });
   }
 
   @override

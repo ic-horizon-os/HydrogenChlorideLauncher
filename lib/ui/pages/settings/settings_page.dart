@@ -77,6 +77,19 @@ class _SettingsDialogState extends State<SettingsDialog> {
       SettingsSection.statistics => const StatisticsPane(),
       SettingsSection.about => const AboutPane(),
     };
+    final Widget header = switch (section) {
+      SettingsSection.account => AccountPane.header(context, app),
+      SettingsSection.personalization => PersonalizationPane.header(
+        context,
+        app,
+      ),
+      SettingsSection.plugins => PluginsPane.header(context, app),
+      SettingsSection.java => JavaPane.header(context, app),
+      SettingsSection.versions => VersionsPane.header(context, app),
+      SettingsSection.skins => SkinsPane.header(context, app),
+      SettingsSection.statistics => StatisticsPane.header(context, app),
+      SettingsSection.about => AboutPane.header(context, app),
+    };
 
     return ContentDialog(
       constraints: BoxConstraints(
@@ -129,21 +142,37 @@ class _SettingsDialogState extends State<SettingsDialog> {
             ),
             const SizedBox(width: 12),
             Expanded(
-              // No key here: keying the scaffold would recreate it (and the
-              // entrance inside) before it plays. Only the pane below is
-              // keyed; Windows 11 settings replaces the page instantly and
-              // plays a single entrance — cheaper than cross-fading two
-              // full scrollable panes.
-              child: ScaffoldPage.scrollable(
-                backgroundColor: Colors.transparent,
-                padding: const EdgeInsetsDirectional.fromSTEB(16, 0, 16, 20),
+              // Windows 11 设置的「标题不动，内容动」：标题固定在滚动区外，
+              // 切分区时原地更新，不参与入场动画、也不加 key（加了会整棵
+              // 重挂载）。滚动列表按分区给 PageStorageKey，各分区的滚动位置
+              // 互不干扰；KeyedSubtree 只包住面板，切分区换键重挂载、播一次
+              // 入场 —— 比交叉淡化两整页滚动内容便宜。
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: <Widget>[
-                  KeyedSubtree(
-                    key: ValueKey<SettingsSection>(section),
-                    child: PageBodyEntrance(
-                      duration: const Duration(milliseconds: 280),
-                      offset: 0.04,
-                      child: pane,
+                  Padding(
+                    padding: const EdgeInsetsDirectional.fromSTEB(16, 0, 16, 18),
+                    child: header,
+                  ),
+                  Expanded(
+                    child: ListView(
+                      key: PageStorageKey<SettingsSection>(section),
+                      padding: const EdgeInsetsDirectional.fromSTEB(
+                        16,
+                        0,
+                        16,
+                        20,
+                      ),
+                      children: <Widget>[
+                        KeyedSubtree(
+                          key: ValueKey<SettingsSection>(section),
+                          child: PageBodyEntrance(
+                            duration: const Duration(milliseconds: 280),
+                            offset: 0.04,
+                            child: pane,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ],

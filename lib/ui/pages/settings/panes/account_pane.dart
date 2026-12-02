@@ -19,6 +19,14 @@ import '../settings_widgets.dart';
 class AccountPane extends StatefulWidget {
   const AccountPane({super.key});
 
+  /// 标题区固定渲染在设置页的滚动区外，面板本体不再自带标题。
+  static Widget header(BuildContext context, AppState app) {
+    return const SettingsPaneHeader(
+      title: '登录信息',
+      description: 'Microsoft 账户登录。',
+    );
+  }
+
   @override
   State<AccountPane> createState() => _AccountPaneState();
 }
@@ -243,11 +251,6 @@ class _AccountPaneState extends State<AccountPane> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        SettingsPaneHeader(
-          title: '登录信息',
-          description: 'Microsoft 账户登录。',
-        ),
-        const SizedBox(height: 18),
         if (_error != null) ...<Widget>[
           const SizedBox(height: 12),
           SettingsBanner(

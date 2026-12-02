@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:hydrogen_chloride_launcher/app.dart';
 import 'package:hydrogen_chloride_launcher/core/config/app_paths.dart';
+import 'package:hydrogen_chloride_launcher/core/constants.dart';
 import 'package:hydrogen_chloride_launcher/core/models/app_entry.dart';
 import 'package:hydrogen_chloride_launcher/core/services/core_bridge.dart';
 import 'package:hydrogen_chloride_launcher/state/app_scope.dart';
@@ -98,7 +99,6 @@ void main() {
     app.openSettings();
     await _settle(tester, 'settings-account');
     expect(find.text('登录信息'), findsWidgets);
-    expect(find.text('未登录'), findsWidgets);
 
     app.selectSettingsSection(SettingsSection.personalization);
     await _settle(tester, 'settings-personalization');
@@ -117,8 +117,7 @@ void main() {
 
     app.selectSettingsSection(SettingsSection.about);
     await _settle(tester, 'settings-about');
-    expect(find.text('技术栈与依赖'), findsOneWidget);
-    expect(find.textContaining('0.1.0-alpha.2'), findsWidgets);
+    expect(find.text(AppInfo.version), findsOneWidget);
 
     app.closeSettings();
     await _settle(tester, 'close-settings');

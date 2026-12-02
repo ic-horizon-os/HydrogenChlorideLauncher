@@ -21,8 +21,47 @@ import '../settings_widgets.dart';
 /// Manages the Minecraft directories only. Versions found in every configured
 /// directory are listed together; installing a version or a loader lives on
 /// the 库 page.
-class VersionsPane extends StatelessWidget {
+class VersionsPane extends StatefulWidget {
   const VersionsPane({super.key});
+
+  /// 标题区固定渲染在设置页的滚动区外，面板本体不再自带标题。
+  static Widget header(BuildContext context, AppState app) {
+    return SettingsPaneHeader(
+      title: '版本管理',
+      description: '管理 Minecraft 目录；所有目录中的版本会合并显示。安装与启动在「库」页面。',
+      trailing: MetaPill(
+        label: '${app.installedVersions.length} 个版本',
+        icon: Icons.storage_outlined,
+        dense: true,
+      ),
+    );
+  }
+
+  @override
+  State<VersionsPane> createState() => _VersionsPaneState();
+}
+
+class _VersionsPaneState extends State<VersionsPane> {
+  // 目录存在性与版本体积原本每次 build 都直接查盘/重建 Future，首次进入
+  // 设置页时把同步磁盘 IO 压在 UI 线程上。结果按路径缓存在 State，写操作
+  // 之后整体失效。
+  final Map<String, bool> _dirExists = <String, bool>{};
+  final Map<String, Future<int>> _sizeFutures = <String, Future<int>>{};
+
+  bool _directoryExists(String path) =>
+      _dirExists.putIfAbsent(path, () => Directory(path).existsSync());
+
+  Future<int> _sizeOf(AppState app, String path) =>
+      _sizeFutures.putIfAbsent(
+        path,
+        () => app.core.directorySize(path),
+      );
+
+  /// 添加/移除目录、删除版本之后调用：缓存的探测结果不再可信。
+  void _invalidateProbes() {
+    _dirExists.clear();
+    _sizeFutures.clear();
+  }
 
   Future<void> _addDirectory(AppState app) async {
     final String? directory = await getDirectoryPath(confirmButtonText: '添加目录');
@@ -32,6 +71,7 @@ class VersionsPane extends StatelessWidget {
       ...app.settings.minecraftDirs,
       directory,
     ]);
+    _invalidateProbes();
   }
 
   Future<void> _removeDirectory(
@@ -50,6 +90,7 @@ class VersionsPane extends StatelessWidget {
     await app.setMinecraftDirs(
       app.settings.minecraftDirs.where((String item) => item != path).toList(),
     );
+    _invalidateProbes();
   }
 
   Future<void> _deleteVersion(
@@ -74,6 +115,7 @@ class VersionsPane extends StatelessWidget {
       showAppMessage(context, '删除失败：${error.message}');
       return;
     }
+    _invalidateProbes();
     await app.scanVersions();
     if (!context.mounted) return;
     showAppMessage(context, '已删除版本“${version.id}”。');
@@ -88,16 +130,6 @@ class VersionsPane extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        SettingsPaneHeader(
-          title: '版本管理',
-          description: '管理 Minecraft 目录；所有目录中的版本会合并显示。安装与启动在「库」页面。',
-          trailing: MetaPill(
-            label: '${versions.length} 个版本',
-            icon: Icons.storage_outlined,
-            dense: true,
-          ),
-        ),
-        const SizedBox(height: 16),
         Row(
           children: <Widget>[
             FluentButton(
@@ -145,11 +177,11 @@ class VersionsPane extends StatelessWidget {
                     child: Row(
                       children: <Widget>[
                         Icon(
-                          Directory(directory).existsSync()
+                          _directoryExists(directory)
                               ? Icons.folder_outlined
                               : Icons.folder_off_outlined,
                           size: 14,
-                          color: Directory(directory).existsSync()
+                          color: _directoryExists(directory)
                               ? palette.textSecondary
                               : palette.warning,
                         ),
@@ -234,6 +266,8 @@ class VersionsPane extends StatelessWidget {
                 _VersionRow(
                   version: version,
                   app: app,
+                  // Future 在 State 里按目录缓存，重建时不再重开目录遍历。
+                  sizeFuture: _sizeOf(app, version.directory.path),
                   onDelete: () => _deleteVersion(context, app, version),
                 ),
           ],
@@ -308,11 +342,15 @@ class _VersionRow extends StatelessWidget {
   const _VersionRow({
     required this.version,
     required this.app,
+    required this.sizeFuture,
     required this.onDelete,
   });
 
   final InstalledVersion version;
   final AppState app;
+
+  /// 由调用方按目录缓存好再传入，行重建时不重复发起目录大小遍历。
+  final Future<int> sizeFuture;
   final VoidCallback onDelete;
 
   DateTime? get _lastPlayed {
@@ -400,7 +438,7 @@ class _VersionRow extends StatelessWidget {
           SizedBox(
             width: 70,
             child: FutureBuilder<int>(
-              future: app.core.directorySize(version.directory.path),
+              future: sizeFuture,
               builder: (BuildContext context, AsyncSnapshot<int> snapshot) {
                 return Text(
                   snapshot.hasData ? formatBytes(snapshot.data!) : '…',

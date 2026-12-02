@@ -14,6 +14,15 @@ import '../settings_widgets.dart';
 class StatisticsPane extends StatelessWidget {
   const StatisticsPane({super.key});
 
+  /// 标题区固定渲染在设置页的滚动区外，面板本体不再自带标题。
+  static Widget header(BuildContext context, AppState app) {
+    return SettingsPaneHeader(
+      title: '统计信息',
+      description: '运行时长与分布。数据来自本地会话记录。',
+      trailing: null,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final AppState app = AppScope.of(context);
@@ -24,12 +33,6 @@ class StatisticsPane extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        SettingsPaneHeader(
-          title: '统计信息',
-          description: '运行时长与分布。数据来自本地会话记录。',
-          trailing: null,
-        ),
-        const SizedBox(height: 16),
         Wrap(
           spacing: 10,
           runSpacing: 10,

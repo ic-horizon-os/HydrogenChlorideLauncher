@@ -111,89 +111,77 @@ class _LibraryPageState extends State<LibraryPage> {
                     return Row(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: <Widget>[
-                        // The list card sizes itself to its rows: a stretched
-                        // full-height card left an empty grey face behind
-                        // whenever entries were deleted.
-                        Align(
-                          alignment: AlignmentDirectional.topStart,
-                          child: SizedBox(
-                            width: 320,
-                            child: Padding(
-                              padding: const EdgeInsetsDirectional.fromSTEB(
-                                24,
-                                8,
-                                16,
-                                18,
-                              ),
-                              child: Card(
-                                padding: const EdgeInsets.all(6),
-                                margin: EdgeInsets.zero,
-                                child: SlidingNavList(
-                                  shrinkWrap: true,
-                                  itemCount: entries.length,
-                                  selectedIndex: entries.indexWhere(
-                                    (AppEntry e) => e.id == selected?.id,
-                                  ),
-                                  itemBuilder:
-                                      (
-                                        BuildContext context,
-                                        int index,
-                                        Key key,
-                                      ) {
-                                        final AppEntry entry = entries[index];
-                                        return GestureDetector(
-                                          key: key,
-                                          onSecondaryTapDown:
-                                              (TapDownDetails details) =>
-                                                  _showEntryMenu(
-                                                    context,
-                                                    app,
-                                                    entry,
-                                                    details.globalPosition,
-                                                  ),
-                                          child: NavListTile(
-                                            selected: entry.id == selected?.id,
-                                            showIndicator: false,
-                                            onPressed: () =>
-                                                app.selectLibraryEntry(
-                                                  entry.id,
-                                                ),
-                                            title: entry.name,
-                                            subtitle: entry.subtitle.isEmpty
-                                                ? _kindLabel(entry.kind)
-                                                : entry.subtitle,
-                                            trailing: app.launcher.isRunning(
-                                                  entry.id,
-                                                )
-                                                ? ValueListenableBuilder<int>(
-                                                    valueListenable:
-                                                        app
-                                                            .launcher
-                                                            .elapsedSeconds,
-                                                    builder: (
-                                                      BuildContext context,
-                                                      int seconds,
-                                                      Widget? _,
-                                                    ) {
-                                                      return MetaPill(
-                                                        label: formatClock(
-                                                          Duration(
-                                                            seconds: seconds,
-                                                          ),
-                                                        ),
-                                                        color:
-                                                            FluentColors.of(
-                                                              context,
-                                                            ).palette.success,
-                                                        dense: true,
-                                                      );
-                                                    },
-                                                  )
-                                                : null,
-                                          ),
-                                        );
-                                      },
+                        // 列表卡片固定宽度并填满内容区的高度：条目多时在卡片
+                        // 内部滚动，卡片背景始终完整。
+                        SizedBox(
+                          width: 320,
+                          child: Padding(
+                            padding: const EdgeInsetsDirectional.fromSTEB(
+                              24,
+                              8,
+                              16,
+                              18,
+                            ),
+                            child: Card(
+                              padding: const EdgeInsets.all(6),
+                              margin: EdgeInsets.zero,
+                              child: SlidingNavList(
+                                itemCount: entries.length,
+                                selectedIndex: entries.indexWhere(
+                                  (AppEntry e) => e.id == selected?.id,
                                 ),
+                                itemBuilder:
+                                    (BuildContext context, int index, Key key) {
+                                      final AppEntry entry = entries[index];
+                                      return GestureDetector(
+                                        key: key,
+                                        onSecondaryTapDown:
+                                            (TapDownDetails details) =>
+                                                _showEntryMenu(
+                                                  context,
+                                                  app,
+                                                  entry,
+                                                  details.globalPosition,
+                                                ),
+                                        child: NavListTile(
+                                          selected: entry.id == selected?.id,
+                                          showIndicator: false,
+                                          onPressed: () =>
+                                              app.selectLibraryEntry(entry.id),
+                                          title: entry.name,
+                                          subtitle: entry.subtitle.isEmpty
+                                              ? _kindLabel(entry.kind)
+                                              : entry.subtitle,
+                                          trailing:
+                                              app.launcher.isRunning(entry.id)
+                                              ? ValueListenableBuilder<int>(
+                                                  valueListenable: app
+                                                      .launcher
+                                                      .elapsedSeconds,
+                                                  builder:
+                                                      (
+                                                        BuildContext context,
+                                                        int seconds,
+                                                        Widget? _,
+                                                      ) {
+                                                        return MetaPill(
+                                                          label: formatClock(
+                                                            Duration(
+                                                              seconds: seconds,
+                                                            ),
+                                                          ),
+                                                          color:
+                                                              FluentColors.of(
+                                                                context,
+                                                              ).palette.success,
+                                                          dense: true,
+                                                        );
+                                                      },
+                                                )
+                                              : null,
+                                        ),
+                                      );
+                                    },
                               ),
                             ),
                           ),
@@ -202,7 +190,8 @@ class _LibraryPageState extends State<LibraryPage> {
                           child: selected == null
                               ? const SizedBox.shrink()
                               : Column(
-                                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
                                   children: <Widget>[
                                     _DetailTabBar(
                                       selected: _detailTab,
@@ -210,19 +199,22 @@ class _LibraryPageState extends State<LibraryPage> {
                                           setState(() => _detailTab = tab),
                                     ),
                                     Expanded(
-                                      // Keyed by tab only: switching entries
-                                      // updates the panel in place (no remount,
-                                      // no replayed entrance); switching tabs
-                                      // still swaps the panel with one
-                                      // entrance. Cross-fading two heavy
-                                      // panels doubles layout work instead.
+                                      // 键里带上实例 ID：切换实例时详情横向滑入
+                                      // 一次，切换标签同样只播一次入场。皮肤面板
+                                      // 不依赖条目，仍按标签名做键，避免无意义的
+                                      // 重挂载。
                                       child: KeyedSubtree(
-                                        key: ValueKey<String>(_detailTab.name),
+                                        key: ValueKey<String>(
+                                          _detailTab == LibraryDetailTab.skins
+                                              ? _detailTab.name
+                                              : '${_detailTab.name}:${selected.id}',
+                                        ),
                                         child: PageBodyEntrance(
                                           duration: const Duration(
-                                            milliseconds: 220,
+                                            milliseconds: 200,
                                           ),
                                           offset: 0.03,
+                                          axis: Axis.horizontal,
                                           child: _detailContent(selected, app),
                                         ),
                                       ),
@@ -384,10 +376,7 @@ class _LibraryPageState extends State<LibraryPage> {
                 '彻底删除版本',
                 style: TextStyle(color: Color(0xFFC42B1C)),
               ),
-              leading: const Icon(
-                FluentIcons.delete,
-                color: Color(0xFFC42B1C),
-              ),
+              leading: const Icon(FluentIcons.delete, color: Color(0xFFC42B1C)),
               onPressed: running
                   ? null
                   : () => _deleteVersionCompletely(context, app, entry),
@@ -443,7 +432,8 @@ class _LibraryPageState extends State<LibraryPage> {
     final bool confirmed = await showConfirmDialog(
       context: context,
       title: '彻底删除版本',
-      message: '将删除“${entry.name}”的版本文件夹'
+      message:
+          '将删除“${entry.name}”的版本文件夹'
           '${entry.isolated ? '（含该实例的存档、模组与配置）' : ''}，'
           '并从库中移除条目。此操作不可恢复。',
       confirmLabel: '彻底删除',
@@ -1752,4 +1742,3 @@ class _BannerArtPainter extends CustomPainter {
     return oldDelegate.base != base || oldDelegate.seed != seed;
   }
 }
-

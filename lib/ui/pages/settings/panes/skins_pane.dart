@@ -17,6 +17,25 @@ import '../settings_widgets.dart';
 class SkinsPane extends StatefulWidget {
   const SkinsPane({super.key});
 
+  /// 皮肤数量在面板 State 里异步加载；标题区固定渲染在设置页滚动区外，
+  /// 数量经这个通知器同步到标题栏。
+  static final ValueNotifier<int> _skinCount = ValueNotifier<int>(0);
+
+  static Widget header(BuildContext context, AppState app) {
+    return SettingsPaneHeader(
+      title: '皮肤',
+      description: '所有实例共用的皮肤库；可导入图片，或上传到已登录的 Microsoft 账户。',
+      trailing: ValueListenableBuilder<int>(
+        valueListenable: _skinCount,
+        builder: (BuildContext context, int count, Widget? _) => MetaPill(
+          label: '$count 个皮肤',
+          icon: Icons.palette_outlined,
+          dense: true,
+        ),
+      ),
+    );
+  }
+
   @override
   State<SkinsPane> createState() => _SkinsPaneState();
 }
@@ -31,16 +50,21 @@ class _SkinsPaneState extends State<SkinsPane> {
       Directory(p.join(AppScope.read(context).paths.dataDir.path, 'skins'));
 
   @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (_skins.isEmpty && _selected == null) _reload();
+  void initState() {
+    super.initState();
+    // 皮肤目录改为帧后异步加载：同步 existsSync/listSync 会把磁盘 IO
+    // 压到首次打开设置页的那一帧上。
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _reload();
+    });
   }
 
-  void _reload() {
+  Future<void> _reload() async {
     final List<File> files = <File>[];
     try {
-      if (_dir.existsSync()) {
-        for (final FileSystemEntity entity in _dir.listSync()) {
+      final Directory dir = _dir;
+      if (await dir.exists()) {
+        await for (final FileSystemEntity entity in dir.list()) {
           if (entity is File &&
               RegExp(
                 r'\.(png|jpg|jpeg)$',
@@ -61,6 +85,7 @@ class _SkinsPaneState extends State<SkinsPane> {
           !files.any((File f) => f.path == _selected!.path)) {
         _selected = files.isEmpty ? null : files.first;
       }
+      SkinsPane._skinCount.value = files.length;
     });
   }
 
@@ -119,16 +144,6 @@ class _SkinsPaneState extends State<SkinsPane> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        SettingsPaneHeader(
-          title: '皮肤',
-          description: '所有实例共用的皮肤库；可导入图片，或上传到已登录的 Microsoft 账户。',
-          trailing: MetaPill(
-            label: '${_skins.length} 个皮肤',
-            icon: Icons.palette_outlined,
-            dense: true,
-          ),
-        ),
-        const SizedBox(height: 16),
         Row(
           children: <Widget>[
             FluentButton(
@@ -229,12 +244,15 @@ class _SkinsPaneState extends State<SkinsPane> {
                               ? '导入一张 PNG 后即可上传到账户。'
                               : '登录 Microsoft 账户后可以上传皮肤。',
                         )
-                      : Column(
+                        : Column(
                           children: <Widget>[
                             Expanded(
                               child: Image.file(
                                 _selected!,
                                 fit: BoxFit.contain,
+                                // 皮肤最大 64×64 或 128×128，512 已远超显示
+                                // 尺寸；限制解码尺寸避免整图进纹理。
+                                cacheWidth: 512,
                                 filterQuality: FilterQuality.medium,
                               ),
                             ),

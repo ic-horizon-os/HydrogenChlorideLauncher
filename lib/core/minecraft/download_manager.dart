@@ -89,7 +89,7 @@ class DownloadManager {
   }) : _client = client ?? http.Client();
 
   static const String userAgent =
-      'HydrogenChlorideLauncher/0.1.0-alpha.3 (github.com/ic-horizon-os/HydrogenChlorideLauncher)';
+      'HydrogenChlorideLauncher/0.1.0-alpha.4 (github.com/ic-horizon-os/HydrogenChlorideLauncher)';
 
   /// minecraft.net sits behind Akamai, which stalls connections that carry an
   /// unrecognised crawler-looking User-Agent. Use a browser UA for that host

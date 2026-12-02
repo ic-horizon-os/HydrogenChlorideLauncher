@@ -671,9 +671,8 @@ class SlidingNavList extends StatefulWidget {
   final Widget Function(BuildContext context, int index, Key anchorKey)
   itemBuilder;
 
-  /// True when the host column sizes itself to the rows (library list):
-  /// the list then takes its content height and scrolls only past it,
-  /// instead of stretching a mostly-empty card to the page height.
+  /// 为 true 时列表只占内容高度，随宿主列按行数收缩，超出才滚动；
+  /// 默认在受限高度内占满整个卡片，条目多时在卡片内部滚动。
   final bool shrinkWrap;
 
   @override
@@ -699,6 +698,10 @@ class _SlidingNavListState extends State<SlidingNavList>
 
   /// Wraps the list itself so row offsets are measured in the same space.
   final GlobalKey _listKey = GlobalKey();
+
+  /// 列表可在受限高度内滚动（库页列表卡片）：指示条的位置按行相对列表
+  /// 的坐标计算，滚动每一帧都要跟着重算，否则会停在原地错位。
+  final ScrollController _scroll = ScrollController();
   late final AnimationController _controller = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 220),
@@ -707,6 +710,12 @@ class _SlidingNavListState extends State<SlidingNavList>
     parent: _controller,
     curve: Curves.easeOutCubic,
   );
+
+  /// 滑动动画与滚动偏移合并成同一个监听源，指示条只重绘自己的 subtree。
+  late final Listenable _indicatorListenable = Listenable.merge(<Listenable>[
+    _curve,
+    _scroll,
+  ]);
   int _previous = 0;
 
   @override
@@ -737,6 +746,7 @@ class _SlidingNavListState extends State<SlidingNavList>
 
   @override
   void dispose() {
+    _scroll.dispose();
     _curve.dispose();
     _controller.dispose();
     super.dispose();
@@ -766,6 +776,7 @@ class _SlidingNavListState extends State<SlidingNavList>
           bucket: _bucket,
           child: ListView.builder(
             key: _listKey,
+            controller: _scroll,
             padding: EdgeInsets.zero,
             shrinkWrap: widget.shrinkWrap,
             physics: widget.shrinkWrap
@@ -784,7 +795,7 @@ class _SlidingNavListState extends State<SlidingNavList>
             // those frames from re-recording the list beneath it.
             child: RepaintBoundary(
               child: AnimatedBuilder(
-                animation: _curve,
+                animation: _indicatorListenable,
                 builder: (BuildContext context, Widget? child) {
                   final double? to = _centerOf(widget.selectedIndex);
                   if (to == null) return const SizedBox.shrink();
@@ -1183,6 +1194,7 @@ class PageBodyEntrance extends StatefulWidget {
     required this.child,
     this.offset = 0.06,
     this.duration = const Duration(milliseconds: 320),
+    this.axis = Axis.vertical,
   });
 
   final Widget child;
@@ -1191,6 +1203,9 @@ class PageBodyEntrance extends StatefulWidget {
   /// rather than a fade.
   final double offset;
   final Duration duration;
+
+  /// 入场滑动方向：页面主体默认自下而上浮入；库页详情在切换实例时改为水平滑入。
+  final Axis axis;
 
   @override
   State<PageBodyEntrance> createState() => _PageBodyEntranceState();
@@ -1250,7 +1265,9 @@ class _PageBodyEntranceState extends State<PageBodyEntrance>
       opacity: _curve,
       child: SlideTransition(
         position: Tween<Offset>(
-          begin: Offset(0, widget.offset),
+          begin: widget.axis == Axis.vertical
+              ? Offset(0, widget.offset)
+              : Offset(widget.offset, 0),
           end: Offset.zero,
         ).animate(_curve),
         child: RepaintBoundary(child: widget.child),

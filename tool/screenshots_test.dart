@@ -74,6 +74,7 @@ Future<void> _loadTestFont() async {
   final List<String> iconCandidates = <String>[
     if (home.isNotEmpty)
       '$home/opt/flutter/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf',
+    '$home/.cache/flutter_sdk/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf',
     '/opt/flutter/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf',
   ];
   for (final String path in iconCandidates) {
@@ -135,10 +136,13 @@ void main() {
       if (root.existsSync()) root.deleteSync(recursive: true);
     });
 
-    // Seed the official Minecraft key art so the library banner renders the
-    // real cover instead of the offline placeholder. HCL_SCREENSHOT_COVER can
-    // point at a downloaded copy; otherwise the file is fetched once here.
-    await _seedCoverArt(root);
+    // 输出目录必须先建好：目录不存在时写入 golden 不会报错，而是一直挂起。
+    Directory('tool/goldens').createSync(recursive: true);
+
+    // 截图展示演示内容。官方主视觉先放进临时数据目录，库页横幅才是真封面。
+    // 封面取自 HCL_SCREENSHOT_COVER，没有就用 assets/covers/java-bedrock.jpg。
+    // Widget 测试的假时钟走不完真实网络请求，所以 HTTP 一律返回 500。
+    await tester.runAsync(() => _seedCoverArt(root));
     final AppState app = (await tester.runAsync(
       () => AppState.bootstrap(
         paths: AppPaths.forTesting(root),
@@ -151,6 +155,7 @@ void main() {
     ))!;
     addTearDown(app.dispose);
     await tester.runAsync(() => app.scanJava());
+    await tester.runAsync(() => app.setDemoData(true));
 
     await tester.pumpWidget(AppScope(notifier: app, child: const HclApp()));
     await tester.pump();
@@ -160,11 +165,8 @@ void main() {
       matchesGoldenFile('goldens/00-splash.png'),
     );
     await tester.pump(const Duration(milliseconds: 1100));
-    await tester.pumpAndSettle();
 
     Future<void> capture(String name) async {
-      // ignore: avoid_print
-      print('CAPTURE_START $name');
       await tester.pumpAndSettle(
         const Duration(milliseconds: 100),
         EnginePhase.sendSemanticsUpdate,
@@ -174,8 +176,6 @@ void main() {
         find.byType(FluentApp),
         matchesGoldenFile('goldens/$name.png'),
       );
-      // ignore: avoid_print
-      print('CAPTURE_DONE $name');
     }
 
     await capture('01-browse');
