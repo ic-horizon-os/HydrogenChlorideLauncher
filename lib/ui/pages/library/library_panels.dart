@@ -215,7 +215,8 @@ class _LoaderPanelState extends State<LoaderPanel> {
         versionId: result.versionId,
         loader: 'OptiFine',
         minecraftVersion: result.gameVersion,
-        isolated: true,
+        minecraftDir: widget.app.minecraftRoot,
+        isolated: widget.app.settings.versionIsolation,
       );
       for (final AppEntry existing in widget.app.library.entries) {
         if (existing.id == entry.id) {
@@ -243,7 +244,7 @@ class _LoaderPanelState extends State<LoaderPanel> {
           Text('安装加载器', style: FluentTheme.of(context).typography.titleLarge),
           const SizedBox(height: 5),
           Text(
-            '安装后会写入新的版本 JSON 并自动加入库，版本隔离默认开启。',
+            '安装后会写入新的版本 JSON 并自动加入库。',
             style: TextStyle(color: palette.textSecondary, fontSize: 12),
           ),
           const SizedBox(height: 18),
@@ -621,7 +622,7 @@ class _ModsPanelState extends State<ModsPanel> {
           const SizedBox(height: 14),
           if (!widget.entry.isolated)
             const SettingsBanner(
-              message: '该条目未开启版本隔离，模组放在共享的 .minecraft/mods 下。',
+              message: '当前未开启版本隔离，模组位于共享的 .minecraft/mods 目录，可在「设置 → 版本管理」中切换。',
               icon: FluentIcons.info,
             ),
           const SizedBox(height: 12),

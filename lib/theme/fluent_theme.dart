@@ -87,10 +87,21 @@ class FluentTokens {
   static const double radiusSmall = 4;
   static const double radius = 8;
   static const double radiusLarge = 8;
+  /// Matches Windows 11 default window corner radius (DWMWCP_ROUND = 8px).
+  static const double windowCornerRadius = 8;
   static const double titleBarHeight = 40;
   static const double navBarHeight = 48;
   static const double contentMaxWidth = 1180;
 }
+
+/// CJK fallback fonts so Windows renders Chinese text with crisp DirectWrite
+/// Microsoft YaHei UI rather than falling back to bitmap/SimSun glyphs.
+const List<String> _cjkFontFallback = <String>[
+  'Microsoft YaHei UI',
+  'Microsoft YaHei',
+  'PingFang SC',
+  'Noto Sans CJK SC',
+];
 
 /// Builds the Win11/Fluent theme. The app background is owned by
 /// [AcrylicBackground], so the Fluent scaffold surfaces stay transparent.
@@ -105,17 +116,23 @@ FluentThemeData buildFluentTheme({
   };
   final bool isDark = brightness == Brightness.dark;
   // fluent_ui's type ramp tops out at 68/40px, which reads as enormous inside
-  // this launcher's compact 10-13px layout. Scale the ramp down to match.
+  // this launcher's compact layout. Scale the ramp down with integer sizes and
+  // explicit CJK fallbacks so Windows high-DPI text stays sharp.
   final Typography defaultType = Typography.fromBrightness(brightness: brightness);
+  TextStyle? tune(TextStyle? base, double size, double height) => base?.copyWith(
+    fontSize: size,
+    height: height,
+    fontFamilyFallback: _cjkFontFallback,
+  );
   final Typography typography = Typography.raw(
-    display: defaultType.display?.copyWith(fontSize: 30, height: 1.2),
-    titleLarge: defaultType.titleLarge?.copyWith(fontSize: 20, height: 1.35),
-    title: defaultType.title?.copyWith(fontSize: 16, height: 1.4),
-    subtitle: defaultType.subtitle?.copyWith(fontSize: 14, height: 1.45),
-    bodyLarge: defaultType.bodyLarge?.copyWith(fontSize: 13.5, height: 1.5),
-    bodyStrong: defaultType.bodyStrong?.copyWith(fontSize: 12.5, height: 1.5),
-    body: defaultType.body?.copyWith(fontSize: 12.5, height: 1.5),
-    caption: defaultType.caption?.copyWith(fontSize: 11, height: 1.45),
+    display: tune(defaultType.display, 30, 1.2),
+    titleLarge: tune(defaultType.titleLarge, 20, 1.35),
+    title: tune(defaultType.title, 16, 1.4),
+    subtitle: tune(defaultType.subtitle, 14, 1.45),
+    bodyLarge: tune(defaultType.bodyLarge, 14, 1.5),
+    bodyStrong: tune(defaultType.bodyStrong, 13, 1.5),
+    body: tune(defaultType.body, 13, 1.5),
+    caption: tune(defaultType.caption, 11, 1.45),
   );
   return FluentThemeData(
     brightness: brightness,

@@ -16,6 +16,25 @@ class VersionIsolation {
     return raw.replaceAll(RegExp(r'[\\/:*?"<>|]'), '_');
   }
 
+  /// Resolves the `.minecraft` root directory that owns [entry].
+  ///
+  /// Uses the entry's recorded [AppEntry.minecraftDir] when present; otherwise
+  /// searches all configured [AppSettings.minecraftDirs] for `versions/<id>`,
+  /// falling back to the primary configured directory.
+  static String minecraftRoot(AppEntry entry, AppSettings settings) {
+    final String? own = entry.minecraftDir?.trim();
+    if (own != null && own.isNotEmpty) return own;
+    final String folder = versionFolderName(entry);
+    for (final String dir in settings.minecraftDirs) {
+      if (Directory(p.join(dir, 'versions', folder)).existsSync()) {
+        return dir;
+      }
+    }
+    return settings.minecraftDirs.isNotEmpty
+        ? settings.minecraftDirs.first
+        : AppPaths.defaultMinecraftDir();
+  }
+
   static String gameDir(AppEntry entry, AppSettings settings) {
     return instanceDir(entry, settings);
   }
@@ -23,9 +42,7 @@ class VersionIsolation {
   /// The effective game directory: isolated version folder or the shared
   /// `.minecraft` root.
   static String instanceDir(AppEntry entry, AppSettings settings) {
-    final String base = settings.minecraftDirs.isNotEmpty
-        ? settings.minecraftDirs.first
-        : AppPaths.defaultMinecraftDir();
+    final String base = minecraftRoot(entry, settings);
     if (!entry.isolated) return base;
     return p.join(base, 'versions', versionFolderName(entry));
   }

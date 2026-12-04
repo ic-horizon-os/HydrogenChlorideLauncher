@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:file_selector/file_selector.dart';
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:flutter/material.dart' show Icons;
+import 'package:path/path.dart' as p;
 
 import '../../../../core/minecraft/download_source.dart';
 import '../../../../core/models/app_entry.dart';
@@ -66,7 +67,17 @@ class _VersionsPaneState extends State<VersionsPane> {
   Future<void> _addDirectory(AppState app) async {
     final String? directory = await getDirectoryPath(confirmButtonText: '添加目录');
     if (directory == null) return;
-    if (app.settings.minecraftDirs.contains(directory)) return;
+    final String normalized = p.normalize(directory);
+    final bool exists = app.settings.minecraftDirs.any((String item) {
+      final String other = p.normalize(item);
+      return Platform.isWindows
+          ? other.toLowerCase() == normalized.toLowerCase()
+          : other == normalized;
+    });
+    if (exists) {
+      await app.scanVersions();
+      return;
+    }
     await app.setMinecraftDirs(<String>[
       ...app.settings.minecraftDirs,
       directory,
@@ -221,6 +232,20 @@ class _VersionsPaneState extends State<VersionsPane> {
                     ),
                   ),
                 ),
+          ],
+        ),
+        const SizedBox(height: 14),
+        SettingsCard(
+          title: '版本隔离',
+          children: <Widget>[
+            SettingsRow(
+              title: '开启版本隔离',
+              subtitle: '各版本独立存放 mods、saves 与 config。',
+              trailing: ToggleSwitch(
+                checked: app.settings.versionIsolation,
+                onChanged: (bool value) => app.setVersionIsolation(value),
+              ),
+            ),
           ],
         ),
         const SizedBox(height: 14),

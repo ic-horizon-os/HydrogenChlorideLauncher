@@ -45,7 +45,8 @@ class VersionScanner {
   static Future<List<InstalledVersion>> scan(List<String> roots) async {
     final List<InstalledVersion> found = <InstalledVersion>[];
     final Set<String> seen = <String>{};
-    for (final String root in roots) {
+    for (final String rawRoot in roots) {
+      final String root = p.normalize(rawRoot);
       final Directory versionsDir = Directory(p.join(root, 'versions'));
       if (!await versionsDir.exists()) continue;
       List<FileSystemEntity> entries;
@@ -58,18 +59,20 @@ class VersionScanner {
         if (entity is! Directory) continue;
         final String id = p.basename(entity.path);
         // Same id in two roots stays distinguishable.
-        final String key = '$root::$id';
+        final String key =
+            '${Platform.isWindows ? root.toLowerCase() : root}::${Platform.isWindows ? id.toLowerCase() : id}';
         if (!seen.add(key)) continue;
         final File json = File(p.join(entity.path, '$id.json'));
-        final String? inherits = await _inheritsFrom(json);
+        final ({String? inherits, String? loader, bool hasJson}) meta =
+            await _readVersionMeta(json, id);
         found.add(
           InstalledVersion(
             id: id,
-            minecraftVersion: inherits ?? id,
-            loader: _loaderOf(id),
+            minecraftVersion: meta.inherits ?? id,
+            loader: meta.loader ?? _loaderOf(id),
             directory: entity,
-            rootDir: root,
-            hasJson: json.existsSync(),
+            rootDir: rawRoot,
+            hasJson: meta.hasJson,
           ),
         );
       }
@@ -94,19 +97,70 @@ class VersionScanner {
     return 'Vanilla';
   }
 
-  static Future<String?> _inheritsFrom(File json) async {
-    if (!await json.exists()) return null;
+  static Future<({String? inherits, String? loader, bool hasJson})>
+  _readVersionMeta(File json, String id) async {
+    if (!await json.exists()) {
+      return (inherits: null, loader: null, hasJson: false);
+    }
     try {
       final Object? decoded = jsonDecode(
         (await json.readAsString()).replaceFirst(RegExp('^\\uFEFF'), ''),
       );
       if (decoded is Map<String, dynamic>) {
+        String? inherits;
         final Object? parent = decoded['inheritsFrom'];
-        if (parent is String && parent.isNotEmpty) return parent;
+        if (parent is String && parent.isNotEmpty) {
+          inherits = parent;
+        }
+        // HMCL/PCL2/Prism store the base game version in `patches` when
+        // combining loaders into a single merged JSON without `inheritsFrom`.
+        if (inherits == null && decoded['patches'] is List) {
+          for (final Object? patch in decoded['patches'] as List<dynamic>) {
+            if (patch is Map && patch['id'] == 'game') {
+              final Object? ver = patch['version'];
+              if (ver is String && ver.isNotEmpty) {
+                inherits = ver;
+                break;
+              }
+            }
+          }
+        }
+        String? loader;
+        final String fromId = _loaderOf(id);
+        if (fromId != 'Vanilla') {
+          loader = fromId;
+        } else {
+          loader = _loaderFromJson(decoded);
+        }
+        return (inherits: inherits, loader: loader, hasJson: true);
       }
     } on Object {
-      return null;
+      return (inherits: null, loader: null, hasJson: true);
     }
+    return (inherits: null, loader: null, hasJson: true);
+  }
+
+  static String? _loaderFromJson(Map<String, dynamic> decoded) {
+    if (decoded['patches'] is List) {
+      for (final Object? patch in decoded['patches'] as List<dynamic>) {
+        if (patch is Map) {
+          final String patchId = '${patch['id'] ?? ''}'.toLowerCase();
+          if (patchId.contains('neoforge')) return 'NeoForge';
+          if (patchId.contains('forge')) return 'Forge';
+          if (patchId.contains('fabric')) return 'Fabric';
+          if (patchId.contains('quilt')) return 'Quilt';
+          if (patchId.contains('optifine')) return 'OptiFine';
+        }
+      }
+    }
+    final String mainClass = '${decoded['mainClass'] ?? ''}'.toLowerCase();
+    if (mainClass.contains('fabric')) return 'Fabric';
+    if (mainClass.contains('quilt')) return 'Quilt';
+    if (mainClass.contains('neoforge')) return 'NeoForge';
+    if (mainClass.contains('forge') || mainClass.contains('modlauncher')) {
+      return 'Forge';
+    }
+    if (mainClass.contains('optifine')) return 'OptiFine';
     return null;
   }
 

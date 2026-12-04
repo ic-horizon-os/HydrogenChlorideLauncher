@@ -90,6 +90,9 @@ class Win32Window {
   // Update the window frame's theme to match the system theme.
   static void UpdateTheme(HWND const window);
 
+  // Request native Windows 11 rounded corners (DWMWCP_ROUND, 8px radius).
+  static void ApplyRoundedCorners(HWND const window);
+
   bool quit_on_close_ = false;
 
   // window handle for top level window.

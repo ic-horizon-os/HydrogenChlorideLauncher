@@ -2,6 +2,9 @@
 cmake_minimum_required(VERSION 3.13)
 project(runner LANGUAGES CXX)
 
+# Defines CMAKE_INSTALL_DATADIR for the .desktop and icon install rules below.
+include(GNUInstallDirs)
+
 # The name of the executable created for the application. Change this to change
 # the on-disk name of your application.
 set(BINARY_NAME "hydrogen_chloride_launcher")
@@ -126,3 +129,13 @@ if(NOT CMAKE_BUILD_TYPE MATCHES "Debug")
   install(FILES "${AOT_LIBRARY}" DESTINATION "${INSTALL_BUNDLE_LIB_DIR}"
     COMPONENT Runtime)
 endif()
+
+# Desktop entry and hicolor icons so packaged installs show the app icon.
+install(FILES "dev.hyalab.hydrogen_chloride_launcher.desktop"
+  DESTINATION "${CMAKE_INSTALL_DATADIR}/applications"
+  COMPONENT Runtime)
+foreach(size 16 24 32 48 64 128 256 512)
+  install(FILES "icons/hicolor/${size}x${size}/apps/dev.hyalab.hydrogen_chloride_launcher.png"
+    DESTINATION "${CMAKE_INSTALL_DATADIR}/icons/hicolor/${size}x${size}/apps"
+    COMPONENT Runtime)
+endforeach()

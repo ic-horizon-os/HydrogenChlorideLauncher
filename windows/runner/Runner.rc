@@ -89,13 +89,13 @@ BEGIN
     BEGIN
         BLOCK "040904e4"
         BEGIN
-            VALUE "CompanyName", "dev.hyalab" "\0"
-            VALUE "FileDescription", "hydrogen_chloride_launcher" "\0"
+            VALUE "CompanyName", "HyaLab" "\0"
+            VALUE "FileDescription", "Hydrogen Chloride Launcher" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
             VALUE "InternalName", "hydrogen_chloride_launcher" "\0"
             VALUE "LegalCopyright", "Copyright (C) 2026 dev.hyalab. All rights reserved." "\0"
             VALUE "OriginalFilename", "hydrogen_chloride_launcher.exe" "\0"
-            VALUE "ProductName", "hydrogen_chloride_launcher" "\0"
+            VALUE "ProductName", "Hydrogen Chloride Launcher" "\0"
             VALUE "ProductVersion", VERSION_AS_STRING "\0"
         END
     END

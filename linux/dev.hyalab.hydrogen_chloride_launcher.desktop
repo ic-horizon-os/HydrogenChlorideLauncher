@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Hydrogen Chloride Launcher
+Comment=跨平台、可扩展的 Java 程序启动器
+Exec=hydrogen_chloride_launcher
+Icon=dev.hyalab.hydrogen_chloride_launcher
+Terminal=false
+Categories=Game;
+StartupWMClass=hydrogen_chloride_launcher

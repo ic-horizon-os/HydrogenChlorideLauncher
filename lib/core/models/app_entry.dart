@@ -16,6 +16,7 @@ class AppEntry {
     this.versionId,
     this.loader,
     this.minecraftVersion,
+    this.minecraftDir,
     this.executablePath,
     this.workingDir,
     this.arguments,
@@ -43,6 +44,7 @@ class AppEntry {
       versionId: asStringOrNull(json['versionId']),
       loader: asStringOrNull(json['loader']),
       minecraftVersion: asStringOrNull(json['minecraftVersion']),
+      minecraftDir: asStringOrNull(json['minecraftDir']),
       executablePath: asStringOrNull(json['executablePath']),
       workingDir: asStringOrNull(json['workingDir']),
       arguments: asStringOrNull(json['arguments']),
@@ -68,6 +70,7 @@ class AppEntry {
   String? versionId;
   String? loader;
   String? minecraftVersion;
+  String? minecraftDir;
   String? executablePath;
   String? workingDir;
   String? arguments;
@@ -96,6 +99,7 @@ class AppEntry {
     'versionId': versionId,
     'loader': loader,
     'minecraftVersion': minecraftVersion,
+    'minecraftDir': minecraftDir,
     'executablePath': executablePath,
     'workingDir': workingDir,
     'arguments': arguments,
@@ -103,6 +107,7 @@ class AppEntry {
     'totalPlayMs': totalPlayMs,
     'lastPlayed': lastPlayed?.toIso8601String(),
     'trackPlaytime': trackPlaytime,
+    'isolated': isolated,
     'javaPathOverride': javaPathOverride,
     'memoryMbOverride': memoryMbOverride,
     'jvmArgsOverride': jvmArgsOverride,
@@ -117,6 +122,7 @@ class AppEntry {
     Object? versionId = _unset,
     Object? loader = _unset,
     Object? minecraftVersion = _unset,
+    Object? minecraftDir = _unset,
     Object? executablePath = _unset,
     Object? workingDir = _unset,
     Object? arguments = _unset,
@@ -143,6 +149,9 @@ class AppEntry {
       minecraftVersion: identical(minecraftVersion, _unset)
           ? this.minecraftVersion
           : minecraftVersion as String?,
+      minecraftDir: identical(minecraftDir, _unset)
+          ? this.minecraftDir
+          : minecraftDir as String?,
       executablePath: identical(executablePath, _unset)
           ? this.executablePath
           : executablePath as String?,

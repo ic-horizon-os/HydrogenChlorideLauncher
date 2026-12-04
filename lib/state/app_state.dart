@@ -4,7 +4,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
-import 'package:path/path.dart' show join;
+import 'package:path/path.dart' show join, normalize;
 
 import '../core/config/app_paths.dart';
 import '../core/constants.dart';
@@ -302,6 +302,8 @@ class AppState extends ChangeNotifier {
   /// Versions found across every configured `.minecraft` directory.
   List<InstalledVersion> installedVersions = <InstalledVersion>[];
   bool scanningVersions = false;
+  bool _rescanVersionsRequested = false;
+  Completer<void>? _scanInFlight;
   String javaBackend = '检测中…';
   bool scanningJava = false;
   StatsFilter statsFilter = const StatsFilter();
@@ -563,6 +565,22 @@ class AppState extends ChangeNotifier {
     await scanVersions();
   }
 
+  Future<void> setVersionIsolation(bool enabled) async {
+    await updateSettings(settings.copyWith(versionIsolation: enabled));
+    await library.updateAll((List<AppEntry> entries) {
+      bool changed = false;
+      for (int i = 0; i < entries.length; i++) {
+        final AppEntry entry = entries[i];
+        if (!entry.isMinecraft || entry.isDemo) continue;
+        if (entry.isolated != enabled) {
+          entries[i] = entry.copyWith(isolated: enabled);
+          changed = true;
+        }
+      }
+      return changed;
+    });
+  }
+
   Future<void> setMetaDownloadSource(DownloadSource source) =>
       updateSettings(settings.copyWith(metaDownloadSource: source));
 
@@ -580,21 +598,144 @@ class AppState extends ChangeNotifier {
         ),
       );
 
-  /// Downloads the official Minecraft key art used as the library banner.
-  /// Failures are ignored: the banner falls back to its drawn gradient.
-  /// Rescans all configured Minecraft directories. Safe to call often.
+  /// Rescans all configured Minecraft directories and synchronizes discovered
+  /// versions into the library so existing `.minecraft` installations appear
+  /// immediately on the Library page as well as in Settings.
   Future<void> scanVersions() async {
-    if (scanningVersions) return;
+    // A scan is already running: ask it to go around again with the current
+    // settings and wait for it, so callers never observe a stale result.
+    if (scanningVersions) {
+      _rescanVersionsRequested = true;
+      return _scanInFlight!.future;
+    }
     scanningVersions = true;
+    final Completer<void> done = Completer<void>();
+    _scanInFlight = done;
     notifyListeners();
     try {
-      installedVersions = await VersionScanner.scan(settings.minecraftDirs);
-    } on Object {
-      installedVersions = <InstalledVersion>[];
+      do {
+        _rescanVersionsRequested = false;
+        try {
+          installedVersions = await VersionScanner.scan(settings.minecraftDirs);
+        } on Object {
+          installedVersions = <InstalledVersion>[];
+        }
+        if (_disposed) return;
+        await _syncScannedVersionsToLibrary(installedVersions);
+        if (_disposed) return;
+      } while (_rescanVersionsRequested);
+    } finally {
+      if (!_disposed) {
+        scanningVersions = false;
+        notifyListeners();
+      }
+      done.complete();
     }
-    if (_disposed) return;
-    scanningVersions = false;
-    notifyListeners();
+  }
+
+  static String _pathKey(String path) {
+    final String normalized = normalize(path);
+    return Platform.isWindows ? normalized.toLowerCase() : normalized;
+  }
+
+  static String _versionKey(String rootDir, String versionId) {
+    final String idKey = Platform.isWindows
+        ? versionId.toLowerCase()
+        : versionId;
+    return '${_pathKey(rootDir)}::$idKey';
+  }
+
+  static String _scannedEntryId(InstalledVersion version) {
+    final String rootHash = _pathKey(version.rootDir).hashCode
+        .toUnsigned(32)
+        .toRadixString(16);
+    return 'scanned-$rootHash-${version.id}';
+  }
+
+  Future<void> _syncScannedVersionsToLibrary(
+    List<InstalledVersion> scanned,
+  ) async {
+    final Set<String> configuredRoots = settings.minecraftDirs
+        .map(_pathKey)
+        .toSet();
+    final Set<String> scannedKeys = scanned
+        .map((InstalledVersion v) => _versionKey(v.rootDir, v.id))
+        .toSet();
+
+    await library.updateAll((List<AppEntry> entries) {
+      bool changed = false;
+
+      // Remove auto-tracked entries whose .minecraft directory was removed or
+      // whose version folder no longer exists on disk.
+      final int beforeCount = entries.length;
+      entries.removeWhere((AppEntry entry) {
+        if (!entry.isMinecraft || entry.isDemo) return false;
+        final String? dir = entry.minecraftDir;
+        if (dir == null || dir.isEmpty) return false;
+        if (!configuredRoots.contains(_pathKey(dir))) return true;
+        final String? vid = entry.versionId;
+        if (vid != null && !scannedKeys.contains(_versionKey(dir, vid))) {
+          return true;
+        }
+        return false;
+      });
+      if (entries.length != beforeCount) changed = true;
+
+      for (final InstalledVersion version in scanned) {
+        if (!version.hasJson) continue;
+        final String targetKey = _versionKey(version.rootDir, version.id);
+        final int existingIndex = entries.indexWhere((AppEntry entry) {
+          if (!entry.isMinecraft || entry.isDemo) return false;
+          final String? vid = entry.versionId;
+          if (vid == null) return false;
+          final bool sameId = Platform.isWindows
+              ? vid.toLowerCase() == version.id.toLowerCase()
+              : vid == version.id;
+          if (!sameId) return false;
+          if (entry.minecraftDir == null || entry.minecraftDir!.isEmpty) {
+            return true;
+          }
+          return _versionKey(entry.minecraftDir!, vid) == targetKey;
+        });
+
+        if (existingIndex >= 0) {
+          final AppEntry existing = entries[existingIndex];
+          if (existing.minecraftDir == null || existing.minecraftDir!.isEmpty) {
+            entries[existingIndex] = existing.copyWith(
+              minecraftDir: version.rootDir,
+            );
+            changed = true;
+          }
+          continue;
+        }
+
+        entries.add(
+          AppEntry(
+            id: _scannedEntryId(version),
+            name: version.id,
+            subtitle: version.loader == 'Vanilla'
+                ? '原版 · ${version.minecraftVersion}'
+                : '${version.loader} · ${version.minecraftVersion}',
+            description: '',
+            kind: AppKind.minecraft,
+            versionId: version.id,
+            loader: version.loader,
+            minecraftVersion: version.minecraftVersion,
+            minecraftDir: version.rootDir,
+            isolated: settings.versionIsolation,
+          ),
+        );
+        changed = true;
+      }
+
+      return changed;
+    });
+
+    final String? selectedId = librarySelection.value;
+    if (selectedId == null || library.byId(selectedId) == null) {
+      librarySelection.value = null;
+      _selectDefaults();
+    }
   }
 
   Future<void> ensureCoverArt() async {
@@ -888,7 +1029,11 @@ class AppState extends ChangeNotifier {
       return null;
     }
     final Directory versionDir = Directory(
-      join(minecraftRoot, 'versions', VersionIsolation.versionFolderName(entry)),
+      join(
+        VersionIsolation.minecraftRoot(entry, settings),
+        'versions',
+        VersionIsolation.versionFolderName(entry),
+      ),
     );
     try {
       if (versionDir.existsSync()) {
@@ -977,7 +1122,8 @@ class AppState extends ChangeNotifier {
         versionId: versionId,
         loader: 'Vanilla',
         minecraftVersion: versionId,
-        isolated: true,
+        minecraftDir: minecraftRoot,
+        isolated: settings.versionIsolation,
       );
       final AppEntry created = await _upsertEntry(entry);
       await scanVersions();
@@ -1074,7 +1220,8 @@ class AppState extends ChangeNotifier {
         versionId: result.versionId,
         loader: result.loader.label,
         minecraftVersion: result.gameVersion,
-        isolated: true,
+        minecraftDir: minecraftRoot,
+        isolated: settings.versionIsolation,
       );
       final AppEntry created = await _upsertEntry(entry);
       finishTask(task);

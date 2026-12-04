@@ -148,8 +148,11 @@ class _AcrylicBackgroundState extends State<AcrylicBackground> {
                 ],
               ),
             ),
-            // And keep app-content repaints from dirtying the backdrop either.
-            RepaintBoundary(child: widget.child),
+            // The backdrop above already has its own RepaintBoundary, so do not
+            // wrap foreground UI in a second full-window RepaintBoundary: on
+            // Windows at 125%/150% DPI, caching the entire foreground into an
+            // offscreen bitmap and compositing at fractional pixels blurs text.
+            widget.child,
           ],
         );
       },

@@ -161,7 +161,7 @@ class LaunchService extends ChangeNotifier {
     void Function(String stage, double fraction)? onProgress,
   ) async {
     final AppSettings settings = context.settings;
-    final String root = minecraftRoot(settings);
+    final String root = VersionIsolation.minecraftRoot(entry, settings);
     final String versionId = versionIdOf(entry);
     final VersionJson? version = await loadVersionJson(root, versionId);
     if (version == null) {

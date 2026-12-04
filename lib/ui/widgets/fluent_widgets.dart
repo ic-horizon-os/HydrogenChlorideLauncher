@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:flutter/material.dart' show Icons;
+import 'package:flutter/rendering.dart';
 
 import '../../core/services/app_task.dart';
 import '../../theme/fluent_theme.dart';
@@ -1216,11 +1217,21 @@ class _PageBodyEntranceState extends State<PageBodyEntrance>
   late final AnimationController _controller = AnimationController(
     vsync: this,
     duration: widget.duration,
-  )..forward();
+  )
+    ..addStatusListener(_handleStatusChanged)
+    ..forward();
   late final CurvedAnimation _curve = CurvedAnimation(
     parent: _controller,
     curve: Curves.easeOutCubic,
   );
+  bool _animating = true;
+
+  void _handleStatusChanged(AnimationStatus status) {
+    final bool next = status != AnimationStatus.completed;
+    if (next != _animating && mounted) {
+      setState(() => _animating = next);
+    }
+  }
 
   /// The shell transition this page is bound to, if any.
   Animation<double>? _shell;
@@ -1250,6 +1261,7 @@ class _PageBodyEntranceState extends State<PageBodyEntrance>
 
   @override
   void dispose() {
+    _controller.removeStatusListener(_handleStatusChanged);
     _shell?.removeListener(_handleShellTick);
     _curve.dispose();
     _controller.dispose();
@@ -1258,9 +1270,11 @@ class _PageBodyEntranceState extends State<PageBodyEntrance>
 
   @override
   Widget build(BuildContext context) {
-    // The boundary caches the body's display list across the ~320ms of fade
-    // frames, so each frame re-composites one cached layer instead of
-    // re-recording (and repainting) the whole page.
+    // Keep the tree depth fixed so child State never unmounts, while toggling
+    // isRepaintBoundary off once settled: during the 200-320ms entrance it
+    // caches the layer for smooth animation; once settled, FadeTransition(1.0)
+    // and SlideTransition(Offset.zero) pass straight through to the root canvas
+    // so Windows fractional DPI (125%/150%) never samples a cached bitmap.
     return FadeTransition(
       opacity: _curve,
       child: SlideTransition(
@@ -1270,10 +1284,41 @@ class _PageBodyEntranceState extends State<PageBodyEntrance>
               : Offset(widget.offset, 0),
           end: Offset.zero,
         ).animate(_curve),
-        child: RepaintBoundary(child: widget.child),
+        child: _DynamicRepaintBoundary(
+          enabled: _animating,
+          child: widget.child,
+        ),
       ),
     );
   }
+}
+
+class _DynamicRepaintBoundary extends SingleChildRenderObjectWidget {
+  const _DynamicRepaintBoundary({required this.enabled, super.child});
+
+  final bool enabled;
+
+  @override
+  _RenderDynamicRepaintBoundary createRenderObject(BuildContext context) {
+    return _RenderDynamicRepaintBoundary(enabled: enabled);
+  }
+
+  @override
+  void updateRenderObject(
+    BuildContext context,
+    _RenderDynamicRepaintBoundary renderObject,
+  ) {
+    renderObject.enabled = enabled;
+  }
+}
+
+class _RenderDynamicRepaintBoundary extends RenderProxyBox {
+  _RenderDynamicRepaintBoundary({required this.enabled});
+
+  bool enabled;
+
+  @override
+  bool get isRepaintBoundary => enabled;
 }
 
 /// Handed down by the navigation shell so [PageBodyEntrance] can replay its

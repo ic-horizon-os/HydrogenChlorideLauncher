@@ -25,6 +25,7 @@ class AppSettings {
     required this.defaultMemoryMb,
     required this.defaultJvmArgs,
     required this.minecraftDirs,
+    required this.versionIsolation,
     required this.windowTransparency,
     required this.metaDownloadSource,
     required this.fileDownloadSource,
@@ -48,6 +49,7 @@ class AppSettings {
       defaultMemoryMb: 4096,
       defaultJvmArgs: '-XX:+UseG1GC',
       minecraftDirs: <String>[?minecraftDir],
+      versionIsolation: true,
       windowTransparency: true,
       metaDownloadSource: DownloadSource.official,
       fileDownloadSource: DownloadSource.official,
@@ -94,6 +96,10 @@ class AppSettings {
       ).clamp(1024, 32768).toInt(),
       defaultJvmArgs: asString(json['defaultJvmArgs'], defaults.defaultJvmArgs),
       minecraftDirs: asStringList(json['minecraftDirs']),
+      versionIsolation: asBool(
+        json['versionIsolation'],
+        defaults.versionIsolation,
+      ),
       windowTransparency: asBool(
         json['windowTransparency'],
         defaults.windowTransparency,
@@ -136,6 +142,7 @@ class AppSettings {
   int defaultMemoryMb;
   String defaultJvmArgs;
   List<String> minecraftDirs;
+  bool versionIsolation;
   bool windowTransparency;
   DownloadSource metaDownloadSource;
   DownloadSource fileDownloadSource;
@@ -164,6 +171,7 @@ class AppSettings {
     'defaultMemoryMb': defaultMemoryMb,
     'defaultJvmArgs': defaultJvmArgs,
     'minecraftDirs': minecraftDirs,
+    'versionIsolation': versionIsolation,
     'windowTransparency': windowTransparency,
     'metaDownloadSource': metaDownloadSource.name,
     'fileDownloadSource': fileDownloadSource.name,
@@ -186,6 +194,7 @@ class AppSettings {
     int? defaultMemoryMb,
     String? defaultJvmArgs,
     List<String>? minecraftDirs,
+    bool? versionIsolation,
     bool? windowTransparency,
     DownloadSource? metaDownloadSource,
     DownloadSource? fileDownloadSource,
@@ -213,6 +222,7 @@ class AppSettings {
       defaultMemoryMb: defaultMemoryMb ?? this.defaultMemoryMb,
       defaultJvmArgs: defaultJvmArgs ?? this.defaultJvmArgs,
       minecraftDirs: minecraftDirs ?? this.minecraftDirs,
+      versionIsolation: versionIsolation ?? this.versionIsolation,
       windowTransparency: windowTransparency ?? this.windowTransparency,
       metaDownloadSource: metaDownloadSource ?? this.metaDownloadSource,
       fileDownloadSource: fileDownloadSource ?? this.fileDownloadSource,

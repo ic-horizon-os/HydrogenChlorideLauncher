@@ -65,6 +65,16 @@ class LibraryStore extends ChangeNotifier {
     await save();
   }
 
+  /// Applies a batch mutation to the entry list, saving and notifying once
+  /// only when [mutate] reports a change.
+  Future<bool> updateAll(bool Function(List<AppEntry> entries) mutate) async {
+    final bool changed = mutate(_entries);
+    if (!changed) return false;
+    notifyListeners();
+    await save();
+    return true;
+  }
+
   Future<void> recordPlaytime(
     String id, {
     required Duration duration,

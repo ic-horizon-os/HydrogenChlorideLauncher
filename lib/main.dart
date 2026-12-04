@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:window_manager/window_manager.dart';
@@ -55,16 +57,24 @@ Future<void> main() async {
 Future<void> _prepareWindow() async {
   try {
     await windowManager.ensureInitialized();
-    const WindowOptions options = WindowOptions(
-      size: Size(1440, 900),
-      minimumSize: Size(1080, 680),
+    final WindowOptions options = WindowOptions(
+      size: const Size(1440, 900),
+      minimumSize: const Size(1080, 680),
       center: true,
       title: AppInfo.name,
       titleBarStyle: TitleBarStyle.hidden,
-      backgroundColor: Color(0xFF000000),
+      // On Windows, passing backgroundColor invokes SetWindowCompositionAttribute
+      // which overrides DWM rounded corners on Windows 11. On Linux, keep the
+      // surface transparent so the 8px rounded window frame shows cleanly.
+      backgroundColor: Platform.isWindows ? null : Colors.transparent,
     );
     await windowManager.waitUntilReadyToShow(options, () async {
-      await windowManager.setAsFrameless();
+      // On Windows, TitleBarStyle.hidden preserves native WS_THICKFRAME, DWM
+      // shadow, Snap Layouts, and Windows 11 8px rounded corners. Calling
+      // setAsFrameless() removes the DWM frame and disables rounded corners.
+      if (!Platform.isWindows) {
+        await windowManager.setAsFrameless();
+      }
       await windowManager.show();
       await windowManager.focus();
     });

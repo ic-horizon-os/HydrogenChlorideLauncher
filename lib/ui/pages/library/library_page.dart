@@ -289,11 +289,38 @@ class _LibraryPageState extends State<LibraryPage> {
     Offset position,
   ) {
     final bool running = app.launcher.isRunning(entry.id);
+    final bool isDark = FluentTheme.of(context).brightness == Brightness.dark;
+    // Reference Windows 11 default context menu: opaque surface without
+    // translucent Acrylic, 8px corner radius, 1px hairline border, soft shadow.
+    final Color menuSurface = isDark
+        ? const Color(0xFF2C2C2C)
+        : const Color(0xFFF9F9F9);
+    final Color menuBorder = isDark
+        ? const Color(0x24FFFFFF)
+        : const Color(0x1C000000);
+    final Color menuShadow = isDark
+        ? const Color(0x88000000)
+        : const Color(0x2E000000);
+    final ShapeBorder menuShape = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(8),
+      side: BorderSide(color: menuBorder),
+    );
     _flyoutController.showFlyout<void>(
       position: position,
+      barrierColor: Colors.transparent,
       builder: (BuildContext flyoutContext) {
-        return MenuFlyout(
-          items: <MenuFlyoutItemBase>[
+        return DisableAcrylic(
+          child: MenuFlyout(
+            color: menuSurface,
+            shape: menuShape,
+            shadowColor: menuShadow,
+            elevation: 8,
+            constraints: const BoxConstraints(minWidth: 204),
+            itemMargin: const EdgeInsetsDirectional.symmetric(
+              horizontal: 5,
+              vertical: 2,
+            ),
+            items: <MenuFlyoutItemBase>[
             MenuFlyoutItem(
               text: Text(running ? '停止' : '启动'),
               leading: Icon(running ? FluentIcons.stop : FluentIcons.play),
@@ -381,7 +408,8 @@ class _LibraryPageState extends State<LibraryPage> {
                   ? null
                   : () => _deleteVersionCompletely(context, app, entry),
             ),
-          ],
+            ],
+          ),
         );
       },
     );
@@ -392,14 +420,25 @@ class _LibraryPageState extends State<LibraryPage> {
     AppState app,
     AppEntry entry,
   ) async {
-    final String? path =
-        entry.workingDir ??
-        (entry.executablePath == null
-            ? null
-            : File(entry.executablePath!).parent.path) ??
-        (app.settings.minecraftDirs.isEmpty
-            ? null
-            : app.settings.minecraftDirs.first);
+    String? path;
+    if (entry.isMinecraft) {
+      final String instanceDir = VersionIsolation.instanceDir(
+        entry,
+        app.settings,
+      );
+      path = Directory(instanceDir).existsSync()
+          ? instanceDir
+          : VersionIsolation.minecraftRoot(entry, app.settings);
+    } else {
+      path =
+          entry.workingDir ??
+          (entry.executablePath == null
+              ? null
+              : File(entry.executablePath!).parent.path) ??
+          (app.settings.minecraftDirs.isEmpty
+              ? null
+              : app.settings.minecraftDirs.first);
+    }
     if (path == null) {
       showAppMessage(context, '该条目没有可打开的目录。');
     } else if (!Directory(path).existsSync()) {
@@ -703,39 +742,6 @@ class _InstanceHero extends StatelessWidget {
                             ],
                           ),
                         ),
-                        if (entry.isMinecraft) ...<Widget>[
-                          const SizedBox(width: 12),
-                          // Isolation toggle sits next to 启动 so it is
-                          // discoverable without digging into the menu.
-                          Tooltip(
-                            message: entry.isolated
-                                ? '版本隔离已开启：模组与存档在 versions/<版本>/ 下'
-                                : '开启版本隔离，让模组与存档只属于这个版本',
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: <Widget>[
-                                Text(
-                                  '隔离',
-                                  style: TextStyle(
-                                    color: Colors.white.withValues(
-                                      alpha: entry.isolated ? 0.9 : 0.55,
-                                    ),
-                                    fontSize: 11,
-                                  ),
-                                ),
-                                const SizedBox(width: 6),
-                                ToggleSwitch(
-                                  checked: entry.isolated,
-                                  onChanged: (bool value) async {
-                                    await app.updateEntry(
-                                      entry.copyWith(isolated: value),
-                                    );
-                                  },
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
                       ],
                     ),
                     if (starting) ...<Widget>[
@@ -1053,9 +1059,7 @@ class _Properties extends StatelessWidget {
       ('版本隔离', entry.isolated ? '启用' : '关闭'),
       (
         '隔离目录',
-        entry.isolated
-            ? VersionIsolation.gameDir(entry, AppSettings.defaults())
-            : '—',
+        entry.isolated ? VersionIsolation.gameDir(entry, settings) : '—',
       ),
       ('Java 覆盖', entry.javaPathOverride ?? '跟随默认'),
       (
@@ -1306,7 +1310,6 @@ class _InstanceSettingsFormState extends State<_InstanceSettingsForm> {
   late int _memory =
       widget.entry.memoryMbOverride ?? widget.app.settings.defaultMemoryMb;
   late bool _track = widget.entry.trackPlaytime;
-  late bool _isolated = widget.entry.isolated;
 
   @override
   void dispose() {
@@ -1333,8 +1336,6 @@ class _InstanceSettingsFormState extends State<_InstanceSettingsForm> {
             ? null
             : _jvmArgs.text.trim(),
         trackPlaytime: _track,
-        // Isolation was togglable in the form but never persisted.
-        isolated: _isolated,
       ),
     );
   }
@@ -1477,62 +1478,6 @@ class _InstanceSettingsFormState extends State<_InstanceSettingsForm> {
             ],
           ),
         ],
-        const SizedBox(height: 12),
-        Card(
-          padding: const EdgeInsetsDirectional.all(12),
-          margin: EdgeInsets.zero,
-          backgroundColor: palette.surface,
-          borderColor: palette.border,
-          borderRadius: BorderRadius.circular(6),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              Row(
-                children: <Widget>[
-                  ToggleSwitch(
-                    checked: _isolated,
-                    onChanged: (bool value) =>
-                        setState(() => _isolated = value),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: <Widget>[
-                        Text(
-                          '版本隔离',
-                          style: TextStyle(
-                            color: palette.textPrimary,
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                        Text(
-                          'mods、config、saves 放在当前版本目录下。',
-                          style: TextStyle(
-                            color: palette.textTertiary,
-                            fontSize: 10.5,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-              if (_isolated) ...<Widget>[
-                const SizedBox(height: 8),
-                SelectableText(
-                  VersionIsolation.gameDir(widget.entry, widget.app.settings),
-                  style: TextStyle(
-                    color: palette.textSecondary,
-                    fontSize: 10.5,
-                    fontFamily: 'monospace',
-                  ),
-                ),
-              ],
-            ],
-          ),
-        ),
         const SizedBox(height: 16),
         Row(
           mainAxisAlignment: MainAxisAlignment.end,

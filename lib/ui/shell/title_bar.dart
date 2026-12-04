@@ -1,4 +1,5 @@
 import 'package:fluent_ui/fluent_ui.dart';
+import 'package:flutter/material.dart' show Icons;
 
 import '../../core/constants.dart';
 import '../../state/app_state.dart';
@@ -32,8 +33,9 @@ class HclTitleBar extends StatelessWidget {
         children: <Widget>[
           const SizedBox(width: 4),
           _HclTitleButton(onTap: onOpenSettings),
-          MenuBar(
-            items: <MenuBarItem>[
+          DisableAcrylic(
+            child: MenuBar(
+              items: <MenuBarItem>[
               MenuBarItem(
                 title: '窗口',
                 items: <MenuFlyoutItemBase>[
@@ -72,6 +74,7 @@ class HclTitleBar extends StatelessWidget {
                 ],
               ),
             ],
+            ),
           ),
           Expanded(
             child: GestureDetector(
@@ -145,13 +148,13 @@ class _HclTitleButton extends StatelessWidget {
                       end: Alignment.bottomRight,
                       colors: <Color>[
                         palette.accent,
-                        Color.lerp(palette.accent, Colors.black, 0.35)!,
+                        Color.lerp(palette.accent, Colors.black, 0.42)!,
                       ],
                     ),
-                    borderRadius: BorderRadius.circular(4),
+                    borderRadius: BorderRadius.circular(4.5),
                   ),
                   child: const Icon(
-                    FluentIcons.developer_tools,
+                    Icons.science_outlined,
                     size: 11,
                     color: Colors.white,
                   ),
